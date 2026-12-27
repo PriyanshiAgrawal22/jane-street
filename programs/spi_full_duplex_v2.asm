@@ -1,0 +1,39 @@
+; SPI full duplex - ISA V2
+; System clock = 50 MHz
+; SPI clock = 100 kHz
+; SPI Mode 0
+
+SET GPIO0, 0
+SET GPIO1, 0
+SET GPIO3, 1
+
+DIR GPIO0, 1
+DIR GPIO1, 1
+DIR GPIO2, 0
+DIR GPIO3, 1
+
+MOV R0, 0x4D
+MOV R1, 8
+MOV R2, 0
+
+TIMER 244
+
+SET GPIO3, 0
+
+LOOP:
+    OUT_SHIFT R0, GPIO1
+    WAIT
+
+    SET GPIO0, 1
+    IN_SHIFT R2, GPIO2
+    WAIT
+    NOP
+
+    SET GPIO0, 0
+    DEC_JNZ R1, LOOP
+
+WAIT
+
+SET GPIO3, 1
+
+HALT

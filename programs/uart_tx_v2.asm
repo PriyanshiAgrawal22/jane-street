@@ -1,0 +1,34 @@
+; UART ISA V2
+; Clock = 50 MHz
+; Baud rate = 9600
+; GPIO0 = TX
+; Data = 0xB2
+
+SET GPIO0, 1
+DIR GPIO0, 1
+
+MOV R0, 0xB2
+MOV R1, 8
+
+TIMER_LO 0x53
+TIMER_HI 0x14
+
+WAIT
+
+; Start bit
+SET GPIO0, 0
+WAIT
+NOP
+
+; Data bits
+LOOP:
+    OUT_SHIFT R0, GPIO0
+    WAIT
+    DEC_JNZ R1, LOOP
+
+; Stop bit
+SET GPIO0, 1
+WAIT
+NOP
+
+HALT

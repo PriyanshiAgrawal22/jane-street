@@ -1,0 +1,44 @@
+; SPI Mode 0 full-duplex
+; System clock: 50 MHz
+; SPI clock: 100 kHz
+
+SET GPIO0, 0
+SET GPIO1, 0
+SET GPIO3, 1
+
+DIR GPIO0, 1
+DIR GPIO1, 1
+DIR GPIO2, 0
+DIR GPIO3, 1
+
+MOV R0, 0x4D
+MOV R1, 8
+MOV R2, 0
+
+TIMER 241
+
+SET GPIO3, 0
+
+LOOP:
+    OUT R0, GPIO1
+    WAIT
+    NOP
+    NOP
+    NOP
+
+    SET GPIO0, 1
+
+    IN R3, GPIO2
+    SHIFT R2, LEFT
+    ADD R2, R3
+
+    WAIT
+    SHIFT R0, RIGHT
+    DEC R1
+
+    SET GPIO0, 0
+    JNZ R1, LOOP
+
+WAIT
+SET GPIO3, 1
+HALT

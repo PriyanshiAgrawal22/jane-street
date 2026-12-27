@@ -90,8 +90,6 @@ module program_loader (
 
             // Begin a new programming session
             if (load_start) begin
-
-                shift_reg <= 16'd0;
                 bit_count <= 4'd0;
                 prog_addr <= 5'd0;
                 load_full <= 1'b0;
@@ -118,16 +116,12 @@ module program_loader (
                     data_sync
                 };
 
-                if (bit_count == 4'd15) begin
+                
+bit_count <= bit_count + 4'd1;
 
-                    bit_count <= 4'd0;
-                    prog_we   <= 1'b1;
+                if (bit_count == 4'd15)
+                    prog_we <= 1'b1;
 
-                end else begin
-
-                    bit_count <= bit_count + 4'd1;
-
-                end
 
             end
 
