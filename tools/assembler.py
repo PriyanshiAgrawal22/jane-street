@@ -1,4 +1,4 @@
-"""Two-pass assembler for the 32-word protocol engine.
+"""Two-pass assembler for the 256-word protocol engine.
 
 ISA Version 2:
     OUT_SHIFT
@@ -133,7 +133,7 @@ def operand(kind, token, labels):
     limit = {
         "byte": 255,
         "bit": 1,
-        "addr": 31
+        "addr": 255
     }[kind]
 
     if value > limit:
@@ -186,7 +186,7 @@ def assemble(source):
                     f"invalid or duplicate label {name}"
                 )
 
-            if len(instructions) >= 32:
+            if len(instructions) >= 256:
                 raise ValueError(
                     f"line {line}: label outside memory"
                 )
@@ -196,10 +196,10 @@ def assemble(source):
         # Store instruction
         if code:
 
-            if len(instructions) >= 32:
+            if len(instructions) >= 256:
                 raise ValueError(
                     f"line {line}: "
-                    "program exceeds 32 words"
+                    "program exceeds 256 words"
                 )
 
             instructions.append((line, code))

@@ -12,7 +12,7 @@ module program_loader (
 
     // Internal memory interface
     output wire [15:0] prog_data,
-    output reg  [4:0]  prog_addr,
+    output reg  [7:0]  prog_addr,
     output reg         prog_we,
 
     output reg         load_full,
@@ -79,7 +79,7 @@ module program_loader (
 
             shift_reg <= 16'd0;
             bit_count <= 4'd0;
-            prog_addr <= 5'd0;
+            prog_addr <= 8'd0;
             prog_we   <= 1'b0;
             load_full <= 1'b0;
 
@@ -91,7 +91,7 @@ module program_loader (
             // Begin a new programming session
             if (load_start) begin
                 bit_count <= 4'd0;
-                prog_addr <= 5'd0;
+                prog_addr <= 8'd0;
                 load_full <= 1'b0;
 
             end
@@ -99,10 +99,10 @@ module program_loader (
             // Complete the pending memory write
             else if (prog_we) begin
 
-                if (prog_addr == 5'd31)
+                if (prog_addr == 8'd255)
                     load_full <= 1'b1;
                 else
-                    prog_addr <= prog_addr + 5'd1;
+                    prog_addr <= prog_addr + 8'd1;
 
             end
 

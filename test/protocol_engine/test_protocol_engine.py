@@ -182,3 +182,57 @@ async def test_unconditional_jump(dut):
             (0 if cycle < 2 else 1)
 
     dut._log.info("Unconditional jump test passed")
+
+
+async def run_to_done(dut, max_cycles=300):
+    for _ in range(max_cycles):
+        await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)
+        if int(dut.done.value):
+            assert not int(dut.running.value)
+            return
+    raise AssertionError("Engine did not halt")
+
+
+@cocotb.test()
+async def test_sram_high_addresses(dut):
+    cocotb.start_soon(Clock(dut.clk, CLOCK_PERIOD_NS, unit="ns").start())
+    await reset_dut(dut)
+    program = [0x0000] * 256
+    program[0] = 0x8020       # JMP 32
+    program[1] = 0x1001      # Must be skipped
+    program[32] = 0x30FF     # MOV R0, 255
+    program[33] = 0x90FE     # JNZ R0, 254
+    program[254] = 0x1101    # SET GPIO1, 1
+    program[255] = 0xF000    # HALT at last address
+    await load_program(dut, program)
+    await start_program(dut)
+    await run_to_done(dut)
+    assert int(dut.dut.pc.value) == 255
+    assert int(dut.gpio_out.value) == 2
+
+
+@cocotb.test()
+async def test_reject_stale_tail(dut):
+    cocotb.start_soon(Clock(dut.clk, CLOCK_PERIOD_NS, unit="ns").start())
+    await reset_dut(dut)
+    await load_program(dut, [0x0000, 0x1001, 0xF000])
+    # A shorter new image must not execute stale previous instructions.
+    await load_program(dut, [0x8001])
+    await start_program(dut)
+    await run_to_done(dut)
+    assert int(dut.gpio_out.value) == 0
+
+
+@cocotb.test()
+async def test_no_wrap_at_last_address(dut):
+    cocotb.start_soon(Clock(dut.clk, CLOCK_PERIOD_NS, unit="ns").start())
+    await reset_dut(dut)
+    program = [0] * 256
+    program[0] = 0x80FF    # JMP 255
+    program[255] = 0x1201 # SET GPIO2, 1; no HALT after last word
+    await load_program(dut, program)
+    await start_program(dut)
+    await run_to_done(dut)
+    assert int(dut.dut.pc.value) == 255
+    assert int(dut.gpio_out.value) == 4

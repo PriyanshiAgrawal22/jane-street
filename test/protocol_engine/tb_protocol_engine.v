@@ -7,7 +7,7 @@ module tb_protocol_engine;
     reg rst_n;
 
     reg prog_we;
-    reg [4:0] prog_addr;
+    reg [7:0] prog_addr;
     reg [15:0] prog_data;
 
     reg start;

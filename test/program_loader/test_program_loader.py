@@ -251,7 +251,7 @@ async def test_memory_full(dut):
 
     await begin_loading(dut)
 
-    for i in range(32):
+    for i in range(256):
 
         await send_instruction(
             dut, 0x3000 + i
@@ -259,16 +259,16 @@ async def test_memory_full(dut):
 
     assert int(dut.load_full.value) == 1
 
-    assert int(dut.prog_addr.value) == 31
+    assert int(dut.prog_addr.value) == 255
 
-    # Attempt to load a 33rd instruction
+    # Attempt to load a 257th instruction
     await send_instruction(dut, 0xFFFF)
 
     await end_loading(dut)
 
     expected = [
         (i, 0x3000 + i)
-        for i in range(32)
+        for i in range(256)
     ]
 
     assert writes == expected

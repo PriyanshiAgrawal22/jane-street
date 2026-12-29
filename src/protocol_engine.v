@@ -7,7 +7,7 @@ module protocol_engine (
 
     // Program loading
     input  wire        prog_we,
-    input  wire [4:0]  prog_addr,
+    input  wire [7:0]  prog_addr,
     input  wire [15:0] prog_data,
 
     // Execution control
@@ -27,12 +27,13 @@ module protocol_engine (
 );
 
     // Instruction memory
-    reg [15:0] imem [0:31];
+    // Number of contiguous initialized instruction words (0..256).
+    reg [8:0] program_words;
 
     // Register bank
     reg [7:0] regs [0:3];
 
-    reg [4:0] pc;
+    reg [7:0] pc;
     reg wait_active;
 
     // =========================================
@@ -44,7 +45,20 @@ module protocol_engine (
     wire [3:0] operand;
     wire [7:0] immediate;
 
-    assign instruction = imem[pc];
+    // Synchronous SRAM output is the instruction for the current PC.
+    wire instruction_valid;
+    wire write_req;
+    wire fetch_req;
+    wire [7:0] fetch_addr;
+    reg [8:0] next_pc;
+    reg continue_instruction;
+    wire [8:0] write_addr_ext = {1'b0, prog_addr};
+
+    // Programs are loaded contiguously from address zero.
+    // A write to zero starts a new image and invalidates its old tail.
+    assign write_req = rst_n && prog_we && !running && !start &&
+                       ((prog_addr == 8'd0) ||
+                        (write_addr_ext <= program_words));
 
     assign opcode    = instruction[15:12];
     assign operand   = instruction[11:8];
@@ -180,15 +194,61 @@ assign alu_result = reg_a + alu_rhs;
 
     end
 
+    // Compute the address of the next instruction before the execute edge.
+    // A branch can therefore request its target on that same edge.
+    always @* begin
+        next_pc = {1'b0, pc} + 9'd1;
+        continue_instruction = 1'b1;
+        case (opcode)
+            `OP_JMP: next_pc = {1'b0, immediate};
+            `OP_JNZ: if (reg_a != 8'd0)
+                         next_pc = {1'b0, immediate};
+            `OP_DEC: if (operand[3] && reg_a != 8'd1)
+                         next_pc = {1'b0, immediate};
+            `OP_JMP_PIN: if (gpio_read_bit)
+                             next_pc = {1'b0, immediate};
+            `OP_NOP, `OP_MOV, `OP_IN, `OP_SHIFT, `OP_ADD,
+            `OP_SET, `OP_DIR, `OP_OUT, `OP_TIMER: begin end
+            default: continue_instruction = 1'b0;
+        endcase
+
+        // While waiting, ignore the held instruction/branch decode.
+        if (wait_active) begin
+            next_pc = {1'b0, pc} + 9'd1;
+            continue_instruction = 1'b1;
+        end
+    end
+
+    wire next_in_range = next_pc < program_words;
+    wire start_fetch = !running && start && !prog_we &&
+                       (program_words != 9'd0);
+    wire next_fetch = running && next_in_range &&
+                      (wait_active ? timer_done :
+                       (instruction_valid && continue_instruction));
+
+    assign fetch_req = rst_n && (start_fetch || next_fetch);
+    assign fetch_addr = start_fetch ? 8'd0 : next_pc[7:0];
+
+    instruction_memory u_imem (
+        .clk(clk), .rst_n(rst_n),
+        .wr_req(write_req), .wr_addr(prog_addr), .wr_data(prog_data),
+        .rd_req(fetch_req), .rd_addr(fetch_addr),
+        .rd_data(instruction), .rd_valid(instruction_valid)
+    );
+
     // =========================================
     // PROGRAM MEMORY LOADING
     // =========================================
 
-    always @(posedge clk) begin
-
-        if (rst_n && prog_we && !running && !start)
-            imem[prog_addr] <= prog_data;
-
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n)
+            program_words <= 9'd0;
+        else if (write_req) begin
+            if (prog_addr == 8'd0)
+                program_words <= 9'd1;
+            else if (write_addr_ext == program_words)
+                program_words <= program_words + 9'd1;
+        end
     end
 
     // =========================================
@@ -201,7 +261,7 @@ assign alu_result = reg_a + alu_rhs;
 
         if (!rst_n) begin
 
-            pc               <= 5'd0;
+            pc               <= 8'd0;
             running          <= 1'b0;
             done             <= 1'b0;
             gpio_out         <= 8'd0;
@@ -218,29 +278,40 @@ assign alu_result = reg_a + alu_rhs;
             done        <= 1'b0;
             timer_start <= 1'b0;
 
-            // IDLE
+            // IDLE: prime SRAM on the same edge that accepts START.
             if (!running) begin
-
                 if (start && !prog_we) begin
-                    pc          <= 5'd0;
-                    running     <= 1'b1;
+                    pc          <= 8'd0;
+                    running     <= (program_words != 9'd0);
+                    done        <= (program_words == 9'd0);
                     wait_active <= 1'b0;
                 end
-
             end else begin
-
-                // WAIT STATE
                 if (wait_active) begin
-
+                    // Fetch the following instruction when the timer completes.
                     if (timer_done) begin
                         wait_active <= 1'b0;
-                        pc <= pc + 5'd1;
+                        if (next_in_range)
+                            pc <= next_pc[7:0];
+                        else begin
+                            running <= 1'b0;
+                            done    <= 1'b1;
+                        end
                     end
-
+                end else if (!instruction_valid) begin
+                    // Never execute an invalid SRAM response.
+                    running <= 1'b0;
+                    done    <= 1'b1;
                 end else begin
-
-                    // Default next instruction
-                    pc <= pc + 5'd1;
+                    // Keep PC and SRAM response aligned.
+                    if (continue_instruction) begin
+                        if (next_in_range)
+                            pc <= next_pc[7:0];
+                        else begin
+                            running <= 1'b0;
+                            done    <= 1'b1;
+                        end
+                    end
 
                     // CENTRALIZED REGISTER WRITEBACK
                     if (reg_write_en)
@@ -286,15 +357,8 @@ assign alu_result = reg_a + alu_rhs;
 
                         end
 
-                        // DEC / DEC_JNZ
-                        `OP_DEC: begin
-
-                            if (operand[3]) begin
-                                if (reg_a != 8'd1)
-                                    pc <= immediate[4:0];
-                            end
-
-                        end
+                        // DEC / DEC_JNZ: writeback and next_pc handle both.
+                        `OP_DEC: begin end
 
                         // TIMER / TIMER_LO / TIMER_HI
                         `OP_TIMER: begin
@@ -325,38 +389,21 @@ assign alu_result = reg_a + alu_rhs;
                         `OP_WAIT: begin
                             timer_start <= 1'b1;
                             wait_active <= 1'b1;
-                            pc          <= pc;
                         end
 
-                        // JMP
-                        `OP_JMP: begin
-                            pc <= immediate[4:0];
-                        end
-
-                        // JNZ
-                        `OP_JNZ: begin
-                            if (reg_a != 8'd0)
-                                pc <= immediate[4:0];
-                        end
-
-                        // JMP_PIN
-                        `OP_JMP_PIN: begin
-                            if (gpio_read_bit)
-                                pc <= immediate[4:0];
-                        end
+                        // Branches are handled by the shared next_pc logic.
+                        `OP_JMP, `OP_JNZ, `OP_JMP_PIN: begin end
 
                         // HALT
                         `OP_HALT: begin
                             running <= 1'b0;
                             done    <= 1'b1;
-                            pc      <= pc;
                         end
 
                         // INVALID OPCODE
                         default: begin
                             running <= 1'b0;
                             done    <= 1'b1;
-                            pc      <= pc;
                         end
 
                     endcase

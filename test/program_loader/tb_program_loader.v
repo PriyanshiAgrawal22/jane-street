@@ -11,7 +11,7 @@ module tb_program_loader;
     reg load_en;
 
     wire [15:0] prog_data;
-    wire [4:0] prog_addr;
+    wire [7:0] prog_addr;
     wire prog_we;
 
     wire load_full;

@@ -29,7 +29,7 @@ module protocol_system (
 
     // Internal connections between modules
     wire [15:0] prog_data;
-    wire [4:0]  prog_addr;
+    wire [7:0]  prog_addr;
     wire        prog_we;
 
     // Control signals

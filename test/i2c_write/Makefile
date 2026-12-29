@@ -19,4 +19,12 @@ COCOTB_TEST_MODULES = test_i2c_write
 
 COCOTB_PLUSARGS += -fst
 
+# V3 SRAM simulation models
+COMPILE_ARGS += -DSIM -DFUNCTIONAL
+VERILOG_SOURCES += $(CURDIR)/../sram_model/RM_IHPSG13_1P_core_behavioral_bm_bist.v
+VERILOG_SOURCES += $(CURDIR)/../sram_model/RM_IHPSG13_1P_256x16_c2_bm_bist.v
+ifneq ($(GATES),yes)
+VERILOG_SOURCES += $(CURDIR)/../../src/instruction_memory.v
+endif
+
 include $(shell cocotb-config --makefiles)/Makefile.sim
