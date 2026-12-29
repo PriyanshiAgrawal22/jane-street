@@ -1,6 +1,6 @@
 {
   "SYNTH_CLOCKGATE_POSEDGE_ICG": "sg13cmos5l_lgcp_1/GATE/CLK/GCLK",
-  "SYNTH_CLOCKGATE_MIN_WIDTH": 16,
+  "SYNTH_CLOCKGATE_MIN_WIDTH": 8,
   "//": "Only export pin area in LEF (without any connected nets)",
   "PL_TARGET_DENSITY_PCT": 60,
   "CLOCK_PERIOD": 20,
