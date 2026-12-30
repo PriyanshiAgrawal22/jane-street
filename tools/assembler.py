@@ -55,6 +55,10 @@ ISA = {
 
     "JMP_PIN": (13, ("pin", "addr")),
 
+    "LOAD": (14, ("reg", "reg_src")),
+    "LOAD_HI": (14, ("reg", "reg_src")),
+    "STORE": (14, ("reg", "reg_src")),
+    "STORE_HI": (14, ("reg", "reg_src")),
     "HALT": (15, ()),
 
 }
@@ -258,6 +262,12 @@ def assemble(source):
         # DIR_SHIFT uses immediate bit 7
         if op == "DIR_SHIFT":
             word |= 1 << 7
+
+        # Data memory: operand[3] = write, operand[2] = high byte.
+        if op in ("STORE", "STORE_HI"):
+            word |= 1 << 11
+        if op in ("LOAD_HI", "STORE_HI"):
+            word |= 1 << 10
 
         # Timer extensions
         if op == "TIMER_LO":

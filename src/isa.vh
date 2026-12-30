@@ -15,6 +15,7 @@
 `define OP_ADD      4'hB
 `define OP_TIMER    4'hC
 `define OP_JMP_PIN  4'hD
+`define OP_MEM      4'hE
 `define OP_HALT     4'hF
 
 `endif

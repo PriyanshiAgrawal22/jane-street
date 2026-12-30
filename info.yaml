@@ -16,6 +16,7 @@ project:
     - "gpio.v"
     - "sram_bb.v"
     - "instruction_memory.v"
+    - "data_memory.v"
 
 pinout:
   ui[0]: "PROG_DATA"

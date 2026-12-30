@@ -39,6 +39,13 @@
             3.78
           ],
           "orientation": "FS"
+        },
+        "u_system.u_engine.u_dmem.sram": {
+          "location": [
+            273.12,
+            3.78
+          ],
+          "orientation": "FS"
         }
       },
       "gds": [
@@ -62,7 +69,9 @@
   },
   "PDN_MACRO_CONNECTIONS": [
     "u_system.u_engine.u_imem.sram VPWR VGND VDD! VSS!",
-    "u_system.u_engine.u_imem.sram VPWR VGND VDDARRAY! VSS!"
+    "u_system.u_engine.u_imem.sram VPWR VGND VDDARRAY! VSS!",
+    "u_system.u_engine.u_dmem.sram VPWR VGND VDD! VSS!",
+    "u_system.u_engine.u_dmem.sram VPWR VGND VDDARRAY! VSS!"
   ],
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,

@@ -35,6 +35,10 @@ module protocol_engine (
 
     reg [7:0] pc;
     reg wait_active;
+    reg mem_active;
+    reg mem_pending_write;
+    reg mem_pending_high;
+    reg [1:0] mem_pending_reg;
 
     // =========================================
     // INSTRUCTION FETCH AND DECODE
@@ -74,6 +78,31 @@ module protocol_engine (
     assign reg_a = regs[operand[1:0]];
     
 assign reg_b = regs[immediate[1:0]];
+
+    // Data SRAM: operand[3]=write, operand[2]=high byte,
+    // operand[1:0]=data register, immediate[1:0]=address register.
+    // immediate[7:2] are reserved and must be zero.
+    wire mem_encoding_valid = (opcode == `OP_MEM) &&
+                              (immediate[7:2] == 6'd0);
+    wire mem_req_valid = running && !wait_active && !mem_active &&
+                         instruction_valid && mem_encoding_valid;
+    wire mem_req_ready;
+    wire mem_resp_valid;
+    wire [15:0] mem_resp_rdata;
+
+    data_memory u_dmem (
+        .clk(clk),
+        .rst_n(rst_n),
+        .req_valid(mem_req_valid),
+        .req_ready(mem_req_ready),
+        .req_write(operand[3]),
+        .req_addr(reg_b),
+        .req_wdata({reg_a, reg_a}),
+        .req_wstrb(operand[2] ? 2'b10 : 2'b01),
+        .resp_valid(mem_resp_valid),
+        .resp_ready(running && mem_active),
+        .resp_rdata(mem_resp_rdata)
+    );
 
 // Shared arithmetic unit
 wire [7:0] alu_rhs;
@@ -212,8 +241,8 @@ assign alu_result = reg_a + alu_rhs;
             default: continue_instruction = 1'b0;
         endcase
 
-        // While waiting, ignore the held instruction/branch decode.
-        if (wait_active) begin
+        // While waiting on a timer or memory, ignore the held decode.
+        if (wait_active || mem_active) begin
             next_pc = {1'b0, pc} + 9'd1;
             continue_instruction = 1'b1;
         end
@@ -224,6 +253,7 @@ assign alu_result = reg_a + alu_rhs;
                        (program_words != 9'd0);
     wire next_fetch = running && next_in_range &&
                       (wait_active ? timer_done :
+                       mem_active ? mem_resp_valid :
                        (instruction_valid && continue_instruction));
 
     assign fetch_req = rst_n && (start_fetch || next_fetch);
@@ -269,6 +299,10 @@ assign alu_result = reg_a + alu_rhs;
             timer_start      <= 1'b0;
             timer_load_value <= 16'd0;
             wait_active      <= 1'b0;
+            mem_active       <= 1'b0;
+            mem_pending_write <= 1'b0;
+            mem_pending_high <= 1'b0;
+            mem_pending_reg  <= 2'd0;
 
             for (i = 0; i < 4; i = i + 1)
                 regs[i] <= 8'd0;
@@ -296,6 +330,22 @@ assign alu_result = reg_a + alu_rhs;
                         else begin
                             running <= 1'b0;
                             done    <= 1'b1;
+                        end
+                    end
+                end else if (mem_active) begin
+                    // Retire exactly once, when the data controller responds.
+                    if (mem_resp_valid) begin
+                        mem_active <= 1'b0;
+
+                        if (!mem_pending_write)
+                            regs[mem_pending_reg] <= mem_pending_high ?
+                                mem_resp_rdata[15:8] : mem_resp_rdata[7:0];
+
+                        if (next_in_range)
+                            pc <= next_pc[7:0];
+                        else begin
+                            running <= 1'b0;
+                            done <= 1'b1;
                         end
                     end
                 end else if (!instruction_valid) begin
@@ -393,6 +443,22 @@ assign alu_result = reg_a + alu_rhs;
 
                         // Branches are handled by the shared next_pc logic.
                         `OP_JMP, `OP_JNZ, `OP_JMP_PIN: begin end
+
+                        // Data SRAM access. Start only on a valid encoding
+                        // and an accepted request. The PC stays here while
+                        // waiting, and the following fetch occurs on response.
+                        `OP_MEM: begin
+                            if (mem_req_valid && mem_req_ready) begin
+                                mem_active <= 1'b1;
+                                mem_pending_write <= operand[3];
+                                mem_pending_high <= operand[2];
+                                mem_pending_reg <= operand[1:0];
+                            end else begin
+                                // Reserved encoding or unexpected busy SRAM.
+                                running <= 1'b0;
+                                done <= 1'b1;
+                            end
+                        end
 
                         // HALT
                         `OP_HALT: begin
