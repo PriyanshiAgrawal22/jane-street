@@ -1,6 +1,14 @@
 `default_nettype none
 
 module protocol_system (
+    input wire host_cs,
+    input wire host_sclk,
+    input wire host_mosi,
+    input wire host_readback,
+    output wire host_miso,
+    output wire host_ready,
+    output wire host_done,
+    output wire host_error,
 
     input wire clk,
     input wire rst_n,
@@ -123,7 +131,41 @@ module protocol_system (
     );
 
     // Reuse existing protocol engine
+    wire host_req_valid;
+    wire host_req_ready;
+    wire host_req_write;
+    wire [7:0] host_req_addr;
+    wire [15:0] host_req_wdata;
+    wire [1:0] host_req_wstrb;
+    wire host_resp_valid;
+    wire host_resp_ready;
+    wire [15:0] host_resp_rdata;
+    data_host u_host (
+        .clk(clk), .rst_n(rst_n),
+        .cs(host_cs), .sclk(host_sclk), .mosi(host_mosi),
+        .readback(host_readback), .miso(host_miso),
+        .ready(host_ready), .done(host_done), .error(host_error),
+        .req_valid(host_req_valid),
+        .req_ready(host_req_ready),
+        .req_write(host_req_write),
+        .req_addr(host_req_addr),
+        .req_wdata(host_req_wdata),
+        .req_wstrb(host_req_wstrb),
+        .resp_valid(host_resp_valid),
+        .resp_ready(host_resp_ready),
+        .resp_rdata(host_resp_rdata)
+    );
+
     protocol_engine u_engine (
+        .host_req_valid(host_req_valid),
+        .host_req_ready(host_req_ready),
+        .host_req_write(host_req_write),
+        .host_req_addr(host_req_addr),
+        .host_req_wdata(host_req_wdata),
+        .host_req_wstrb(host_req_wstrb),
+        .host_resp_valid(host_resp_valid),
+        .host_resp_ready(host_resp_ready),
+        .host_resp_rdata(host_resp_rdata),
 
         .clk(clk),
         .rst_n(rst_n),

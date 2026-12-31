@@ -13,6 +13,7 @@ module tb_engine_data_memory;
     wire [7:0] gpio_out, gpio_dir;
 
     protocol_engine dut (
+        .host_req_valid(1'b0), .host_req_write(1'b0), .host_req_addr(8'd0), .host_req_wdata(16'd0), .host_req_wstrb(2'd0), .host_resp_ready(1'b1),
         .clk(clk), .rst_n(rst_n),
         .prog_we(prog_we), .prog_addr(prog_addr), .prog_data(prog_data),
         .start(start), .running(running), .done(done),

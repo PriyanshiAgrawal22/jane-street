@@ -17,6 +17,7 @@ module tb_protocol_engine;
     wire [7:0] gpio_out;
 
     protocol_engine dut (
+        .host_req_valid(1'b0), .host_req_write(1'b0), .host_req_addr(8'd0), .host_req_wdata(16'd0), .host_req_wstrb(2'd0), .host_resp_ready(1'b1),
         .clk(clk),
         .rst_n(rst_n),
 

@@ -53,6 +53,8 @@ VERILOG_SOURCES += $(CURDIR)/sram_model/RM_IHPSG13_1P_256x16_c2_bm_bist.v
 ifneq ($(GATES),yes)
 VERILOG_SOURCES += $(CURDIR)/../src/instruction_memory.v
 VERILOG_SOURCES += $(CURDIR)/../src/data_memory.v
+VERILOG_SOURCES += $(CURDIR)/../src/memory_arbiter.v
+VERILOG_SOURCES += $(CURDIR)/../src/data_host.v
 endif
 
 include $(shell cocotb-config --makefiles)/Makefile.sim

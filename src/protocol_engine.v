@@ -2,6 +2,15 @@
 `include "isa.vh"
 
 module protocol_engine (
+    input wire host_req_valid,
+    output wire host_req_ready,
+    input wire host_req_write,
+    input wire [7:0] host_req_addr,
+    input wire [15:0] host_req_wdata,
+    input wire [1:0] host_req_wstrb,
+    output wire host_resp_valid,
+    input wire host_resp_ready,
+    output wire [15:0] host_resp_rdata,
     input  wire        clk,
     input  wire        rst_n,
 
@@ -90,18 +99,56 @@ assign reg_b = regs[immediate[1:0]];
     wire mem_resp_valid;
     wire [15:0] mem_resp_rdata;
 
+    wire shared_req_valid;
+    wire shared_req_ready;
+    wire shared_req_write;
+    wire [7:0] shared_req_addr;
+    wire [15:0] shared_req_wdata;
+    wire [1:0] shared_req_wstrb;
+    wire shared_resp_valid;
+    wire shared_resp_ready;
+    wire [15:0] shared_resp_rdata;
+    memory_arbiter u_mem_arb (
+        .clk(clk), .rst_n(rst_n),
+        .cpu_req_valid(mem_req_valid),
+        .cpu_req_ready(mem_req_ready),
+        .cpu_req_write(operand[3]),
+        .cpu_req_addr(reg_b),
+        .cpu_req_wdata({reg_a, reg_a}),
+        .cpu_req_wstrb(operand[2] ? 2'b10 : 2'b01),
+        .cpu_resp_valid(mem_resp_valid),
+        .cpu_resp_ready(running && mem_active),
+        .cpu_resp_rdata(mem_resp_rdata),
+        .host_req_valid(host_req_valid),
+        .host_req_ready(host_req_ready),
+        .host_req_write(host_req_write),
+        .host_req_addr(host_req_addr),
+        .host_req_wdata(host_req_wdata),
+        .host_req_wstrb(host_req_wstrb),
+        .host_resp_valid(host_resp_valid),
+        .host_resp_ready(host_resp_ready),
+        .host_resp_rdata(host_resp_rdata),
+        .mem_req_valid(shared_req_valid),
+        .mem_req_ready(shared_req_ready),
+        .mem_req_write(shared_req_write),
+        .mem_req_addr(shared_req_addr),
+        .mem_req_wdata(shared_req_wdata),
+        .mem_req_wstrb(shared_req_wstrb),
+        .mem_resp_valid(shared_resp_valid),
+        .mem_resp_ready(shared_resp_ready),
+        .mem_resp_rdata(shared_resp_rdata)
+    );
     data_memory u_dmem (
-        .clk(clk),
-        .rst_n(rst_n),
-        .req_valid(mem_req_valid),
-        .req_ready(mem_req_ready),
-        .req_write(operand[3]),
-        .req_addr(reg_b),
-        .req_wdata({reg_a, reg_a}),
-        .req_wstrb(operand[2] ? 2'b10 : 2'b01),
-        .resp_valid(mem_resp_valid),
-        .resp_ready(running && mem_active),
-        .resp_rdata(mem_resp_rdata)
+        .clk(clk), .rst_n(rst_n),
+        .req_valid(shared_req_valid),
+        .req_ready(shared_req_ready),
+        .req_write(shared_req_write),
+        .req_addr(shared_req_addr),
+        .req_wdata(shared_req_wdata),
+        .req_wstrb(shared_req_wstrb),
+        .resp_valid(shared_resp_valid),
+        .resp_ready(shared_resp_ready),
+        .resp_rdata(shared_resp_rdata)
     );
 
 // Shared arithmetic unit

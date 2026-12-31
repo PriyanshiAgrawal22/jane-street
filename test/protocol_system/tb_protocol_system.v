@@ -26,6 +26,7 @@ module tb_protocol_system;
     wire ref_done;
 
     protocol_system dut (
+        .host_cs(1'b0), .host_sclk(1'b0), .host_mosi(1'b0), .host_readback(1'b0),
         .clk(clk),
         .rst_n(rst_n),
 
