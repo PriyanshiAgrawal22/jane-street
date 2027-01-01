@@ -320,7 +320,7 @@ assign alu_result = reg_a + alu_rhs;
     // Glitch-free functional simulation model
     reg exec_gate_latched;
 
-    always @(clk or exec_enable) begin
+    always_latch begin
 
         if (!clk)
             exec_gate_latched = exec_enable;
