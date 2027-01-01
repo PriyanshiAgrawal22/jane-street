@@ -287,51 +287,7 @@ assign alu_result = reg_a + alu_rhs;
 
     integer i;
 
-    
-    // Sleep-aware execution clock
-    wire exec_enable;
-    wire exec_clk;
-
-    assign exec_enable =
-        !rst_n ||
-        done ||
-        timer_start ||
-        (!running
-            ? (start && !prog_we)
-            :
-
-        (wait_active ? timer_done :
-         mem_active ? mem_resp_valid :
-         1'b1)
-
-        );
-
-`ifdef SYNTHESIS
-
-    // Technology-specific integrated clock gate
-    sg13cmos5l_lgcp_1 u_exec_icg (
-        .CLK(clk),
-        .GATE(exec_enable),
-        .GCLK(exec_clk)
-    );
-
-`else
-
-    // Glitch-free functional simulation model
-    reg exec_gate_latched;
-
-    always_latch begin
-
-        if (!clk)
-            exec_gate_latched = exec_enable;
-
-    end
-
-    assign exec_clk = clk & exec_gate_latched;
-
-`endif
-
-    always @(posedge exec_clk or negedge rst_n) begin
+    always @(posedge clk or negedge rst_n) begin
 
         if (!rst_n) begin
 
